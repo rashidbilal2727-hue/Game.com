@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apex Physics - Ultra Realistic Racing Simulation</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+        }
+        /* Telemetry HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px;
+            color: #fff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        .hud-card {
+            background: rgba(15, 20, 25, 0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px 20px;
+        }
+        .lap-time {
+            font-size: 28px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: #00e5ff;
+        }
+        .best-lap {
+            font-size: 14px;
+            color: #aaa;
+            margin-top: 4px;
+        }
+        /* Gauge Cluster */
+        .hud-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+        .cluster {
+            display: flex;
+            align-items: flex-end;
+            gap: 20px;
+        }
+        .speedo-container {
+            position: relative;
+            width: 220px;
+            height: 140px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+        }
+        .speed-val {
+            font-size: 64px;
+            font-weight: 900;
+            line-height: 0.9;
+            color: #fff;
+        }
+        .speed-unit {
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: #888;
+        }
+        .gear-indicator {
+            font-size: 48px;
+            font-weight: 900;
+            color: #ff3344;
+            min-width: 50px;
+            text-align: center;
+        }
+        /* RPM Bar */
+        .tach-bar-container {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 450px;
+            background: rgba(20, 20, 20, 0.75);
+            border-radius: 6px;
+            padding: 6px 10px;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        .tach-bar-bg {
+            width: 100%;
+            height: 12px;
+            background: #222;
+            border-radius: 3px;
+            overflow: hidden;
+            display: flex;
+        }
+        .tach-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00e5ff 0%, #ffaa00 75%, #ff1744 95%);
+            transition: width 0.04s ease-out;
+        }
+        /* Telemetry Vector & Tires */
+        .telemetry-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 45px);
+            grid-gap: 10px;
+            justify-content: center;
+        }
+        .tire-box {
+            width: 45px;
+            height: 60px;
+            border-radius: 6px;
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #00e5ff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            transition: background 0.1s, border-color 0.1s;
+        }
+        .g-force-meter {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.2);
+            position: relative;
+            margin-top: 10px;
+        }
+        .g-ball {
+            width: 8px;
+            height: 8px;
+            background: #00e5ff;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 8px #00e5ff;
+        }
+        /* Help Overlay */
+        #start-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 8, 0.85);
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            color: #fff;
+            cursor: pointer;
+        }
+        .btn-start {
+            margin-top: 24px;
+            padding: 14px 40px;
+            font-size: 18px;
+            font-weight: 700;
+            background: linear-gradient(45deg, #00e5ff, #0077ff);
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(0, 229, 255, 0.4);
+            transition: transform 0.2s;
+        }
+        .btn-start:hover {
+            transform: scale(1.05);
+        }
+        .controls-list {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-gap: 8px 24px;
+            font-size: 14px;
+            color: #bbb;
+        }
+        .controls-list b { color: #fff; }
+    </style>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="hud">
+        <div class="hud-top">
+            <div class="hud-card">
+                <div class="lap-time" id="lap-timer">00:00.000</div>
+                <div class="best-lap" id="best-timer">BEST: --:--.---</div>
+                <div style="font-size: 11px; color:#666; margin-top:4px;" id="lap-counter">LAP 1</div>
+            </div>
+            
+            <div class="hud-card" style="text-align: right;">
+                <div style="font-size: 12px; color: #aaa; margin-bottom: 6px;">VEHICLE TELEMETRY</div>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                    <div class="telemetry-grid">
+                        <div class="tire-box" id="tire-fl">FL<br><span id="slip-fl">0%</span></div>
+                        <div class="tire-box" id="tire-fr">FR<br><span id="slip-fr">0%</span></div>
+                        <div class="tire-box" id="tire-rl">RL<br><span id="slip-rl">0%</span></div>
+                        <div class="tire-box" id="tire-rr">RR<br><span id="slip-rr">0%</span></div>
+                    </div>
+                    <div class="g-force-meter">
+                        <div class="g-ball" id="g-ball"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tach-bar-container">
+            <div style="display: flex; justify-content: space-between; font-size: 10px; color: #888; margin-bottom: 3px;">
+                <span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10 RPM x1000</span>
+            </div>
+            <div class="tach-bar-bg">
+                <div class="tach-bar-fill" id="tach-fill"></div>
+            </div>
+        </div>
+
+        <div class="hud-bottom">
+            <div class="hud-card cluster">
+                <div class="gear-indicator" id="gear-indicator">1</div>
+                <div class="speedo-container">
+                    <div class="speed-val" id="speed-val">0</div>
+                    <div class="speed-unit">KM / H</div>
+                </div>
+            </div>
+            
+            <div class="hud-card" style="font-size: 12px; color: #888;">
+                <div>ASSISTS: <span style="color:#00ff88;">ABS</span> | <span style="color:#00ff88;">TCS</span> | <span style="color:#00ff88;">ESP</span></div>
+                <div style="margin-top:4px;">CAMERA: <span style="color:#fff;" id="cam-name">CHASE (C)</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="start-overlay" onclick="startGame()">
+        <h1 style="font-size: 42px; font-weight: 900; letter-spacing: 4px; text-transform: uppercase; background: linear-gradient(45deg,#00e5ff,#ff0055); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Apex Physics GT</h1>
+        <p style="margin-top: 8px; color: #888; font-size: 16px;">Raycast Suspension • Dynamic Weight Transfer • Pacejka Friction • Synth V8 Audio</p>
+        
+        <div class="controls-list">
+            <div><b>W / Up Arrow :</b> Throttle</div>
+            <div><b>S / Down Arrow :</b> Brake / Reverse</div>
+            <div><b>A / D or Left/Right :</b> Steering</div>
+            <div><b>Spacebar :</b> Handbrake</div>
+            <div><b>C :</b> Cycle Cameras (Chase / Hood / Cockpit)</div>
+            <div><b>R :</b> Reset Vehicle Position</div>
+        </div>
+
+        <button class="btn-start">DRIVE VEHICLE</button>
+    </div>
+
+    <script>
+        /* -------------------------------------------------------------
+           PROCEDURAL AUDIO ENGINE (V8 Engine Synth & Tire Squeal)
+        ------------------------------------------------------------- */
+        class AudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.initialized = false;
+            }
+
+            init() {
+                if (this.initialized) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                // Master Gain
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = 0.5;
+                this.masterGain.connect(this.ctx.destination);
+
+                // Engine Synthesizer (Multi-harmonic Cross-mod Oscillators)
+                this.osc1 = this.ctx.createOscillator();
+                this.osc2 = this.ctx.createOscillator();
+                this.osc3 = this.ctx.createOscillator();
+                
+                this.osc1.type = 'sawtooth';
+                this.osc2.type = 'triangle';
+                this.osc3.type = 'square';
+
+                this.engineGain = this.ctx.createGain();
+                this.engineGain.gain.value = 0.2;
+
+                // Engine Low-pass Filter for acoustic body resonance
+                this.filter = this.ctx.createBiquadFilter();
+                this.filter.type = 'lowpass';
+                this.filter.frequency.value = 600;
+
+                this.osc1.connect(this.engineGain);
+                this.osc2.connect(this.engineGain);
+                this.osc3.connect(this.engineGain);
+                this.engineGain.connect(this.filter);
+                this.filter.connect(this.masterGain);
+
+                this.osc1.start();
+                this.osc2.start();
+                this.osc3.start();
+
+                // Tire Skid Noise Generator (Pink noise filter)
+                const bufferSize = this.ctx.sampleRate * 2;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = Math.random() * 2 - 1;
+                }
+
+                this.whiteNoise = this.ctx.createBufferSource();
+                this.whiteNoise.buffer = noiseBuffer;
+                this.whiteNoise.loop = true;
+
+                this.skidFilter = this.ctx.createBiquadFilter();
+                this.skidFilter.type = 'bandpass';
+                this.skidFilter.frequency.value = 1100;
+                this.skidFilter.Q.value = 3.0;
+
+                this.skidGain = this.ctx.createGain();
+                this.skidGain.gain.value = 0.0;
+
+                this.whiteNoise.connect(this.skidFilter);
+                this.skidFilter.connect(this.skidGain);
+                this.skidGain.connect(this.masterGain);
+                this.whiteNoise.start();
+
+                this.initialized = true;
+            }
+
+            update(rpm, throttle, totalSlip) {
+                if (!this.initialized) return;
+
+                // Fundamental engine firing frequency based on RPM
+                // V8 Engine = 4 firings per revolution
+                const fundamental = Math.max(15, (rpm / 60) * 2.5);
+                this.osc1.frequency.setTargetAtTime(fundamental, this.ctx.currentTime, 0.03);
+                this.osc2.frequency.setTargetAtTime(fundamental * 1.5, this.ctx.currentTime, 0.03);
+                this.osc3.frequency.setTargetAtTime(fundamental * 0.5, this.ctx.currentTime, 0.03);
+
+                // Dynamic intake filter opening on load/throttle
+                const targetCutoff = 400 + (rpm / 8000) * 2200 + throttle * 1200;
+                this.filter.frequency.setTargetAtTime(targetCutoff, this.ctx.currentTime, 0.04);
+
+                // Tire skid sound volume based on lateral & longitudinal slip
+                const skidVol = Math.min(1.0, Math.max(0, (totalSlip - 0.22) * 2.2));
+                this.skidGain.gain.setTargetAtTime(skidVol * 0.35, this.ctx.currentTime, 0.05);
+            }
+        }
+
+        const audio = new AudioEngine();
+
+        /* -------------------------------------------------------------
+           WORLD & PROCEDURAL RACETRACK SETUP
+        ------------------------------------------------------------- */
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0a0e14, 0.0018);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1500);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight(0xddeeff, 0x151a20, 0.4);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfff5e6, 1.8);
+        sunLight.position.set(120, 180, -100);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 400;
+        sunLight.shadow.camera.left = -100;
+        sunLight.shadow.camera.right = 100;
+        sunLight.shadow.camera.top = 100;
+        sunLight.shadow.camera.bottom = -100;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+
+        // Sky Dome
+        const skyGeo = new THREE.SphereGeometry(1000, 32, 15);
+        const skyMat = new THREE.MeshBasicMaterial({
+            color: 0x101721,
+            side: THREE.BackSide
+        });
+        scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+        // Procedural Textures
+        function createAsphaltTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#222428';
+            ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 40000; i++) {
+                const shade = Math.floor(Math.random() * 40 + 25);
+                ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1, 40);
+            return tex;
+        }
+
+        // Circuit Curve Path
+        const trackPoints = [
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(120, 0, -40),
+            new THREE.Vector3(260, 2, -30),
+            new THREE.Vector3(340, 5, 80),
+            new THREE.Vector3(300, 4, 220),
+            new THREE.Vector3(180, 0, 260),
+            new THREE.Vector3(60, -2, 180),
+            new THREE.Vector3(-40, 0, 240),
+            new THREE.Vector3(-180, 3, 200),
+            new THREE.Vector3(-240, 0, 40),
+            new THREE.Vector3(-200, 0, -100),
+            new THREE.Vector3(-80, 0, -60)
+        ];
+        const trackSpline = new THREE.CatmullRomCurve3(trackPoints, true, 'centripetal');
+
+        // Build Road Geometry with Elevation & Banked Curvature
+        const trackWidth = 14;
+        const trackSegments = 400;
+        const roadGeometry = new THREE.BufferGeometry();
+        const positions = [];
+        const uvs = [];
+        const normals = [];
+
+        for (let i = 0; i <= trackSegments; i++) {
+            const t = i / trackSegments;
+            const pt = trackSpline.getPointAt(t);
+            const tangent = trackSpline.getTangentAt(t).normalize();
+            const up = new THREE.Vector3(0, 1, 0);
+            const normal = new THREE.Vector3().crossVectors(tangent, up).normalize();
+
+            // Left & Right road edge coordinates
+            const left = pt.clone().add(normal.clone().multiplyScalar(trackWidth / 2));
+            const right = pt.clone().add(normal.clone().multiplyScalar(-trackWidth / 2));
+
+            positions.push(left.x, left.y + 0.05, left.z);
+            positions.push(right.x, right.y + 0.05, right.z);
+
+            uvs.push(0, t * 50);
+            uvs.push(1, t * 50);
+
+            normals.push(0, 1, 0);
+            normals.push(0, 1, 0);
+        }
+
+        const indices = [];
+        for (let i = 0; i < trackSegments; i++) {
+            const i2 = i * 2;
+            indices.push(i2, i2 + 1, i2 + 2);
+            indices.push(i2 + 1, i2 + 3, i2 + 2);
+        }
+        roadGeometry.setIndex(indices);
+        roadGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        roadGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        roadGeometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+
+        const roadMaterial = new THREE.MeshStandardMaterial({
+            map: createAsphaltTexture(),
+            roughness: 0.85,
+            metalness: 0.1
+        });
+        const roadMesh = new THREE.Mesh(roadGeometry, roadMaterial);
+        roadMesh.receiveShadow = true;
+        scene.add(roadMesh);
+
+        // Terrain Ground
+        const terrainGeo = new THREE.PlaneGeometry(1200, 1200, 64, 64);
+        terrainGeo.rotateX(-Math.PI / 2);
+        const terrainMat = new THREE.MeshStandardMaterial({ color: 0x0c130d, roughness: 0.95 });
+        const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+        terrain.position.y = -0.1;
+        terrain.receiveShadow = true;
+        scene.add(terrain);
+
+        // Kerbs / Rumble Strips
+        const curbGeometry = new THREE.BufferGeometry();
+        const curbPositions = [];
+        for (let i = 0; i <= trackSegments; i++) {
+            const t = i / trackSegments;
+            const pt = trackSpline.getPointAt(t);
+            const tangent = trackSpline.getTangentAt(t).normalize();
+            const normal = new THREE.Vector3().crossVectors(tangent, 
